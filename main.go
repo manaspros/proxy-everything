@@ -173,12 +173,18 @@ func (c *bufioNetConn) Read(b []byte) (int, error) {
 // it wants to receive decrypted plaintext (the caller should terminate TLS)
 // or 202 when the caller should pass bytes through unmodified.
 // shouldDecryptTLS reflects this decision.
-func dialHTTPConnect(ctx context.Context, network string, address, sourceAddress string, gateway net.Addr, sni string, hostname string) (closeReadWriter, bool, error) {
+func dialHTTPConnect(ctx context.Context, network string, address, sourceAddress string, gateway net.Addr, sni string, hostname string) (_ closeReadWriter, _ bool, err error) {
 	dialer := net.Dialer{}
 	conn, err := dialer.DialContext(ctx, gateway.Network(), gateway.String())
 	if err != nil {
 		return nil, false, fmt.Errorf("dialing gateway: %w", err)
 	}
+
+	defer func() {
+		if err != nil {
+			conn.Close()
+		}
+	}()
 
 	switch conn.(type) {
 	case *net.UDPConn:
